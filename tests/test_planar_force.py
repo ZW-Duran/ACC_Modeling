@@ -13,39 +13,44 @@ from src.modeling.trainer import fit_yaw_sindy
 def test_planar_force_library_recovers_synthetic_ode():
     rng = np.random.default_rng(123)
     n = 3000
-    r = rng.uniform(-0.8, 0.8, size=n)
+    v = rng.uniform(20.0, 70.0, size=n)
     ax = rng.uniform(-12.0, 12.0, size=n)
     ay = rng.uniform(-15.0, 15.0, size=n)
-    v = rng.uniform(20.0, 70.0, size=n)
-    eta_p = rng.uniform(0.7, 1.0, size=n)
+    delta = rng.uniform(-0.4, 0.4, size=n)
+    delta_dot = rng.uniform(-1.0, 1.0, size=n)
+    ay_dot = rng.uniform(-20.0, 20.0, size=n)
+    thr = rng.uniform(0.0, 100.0, size=n)
+    brk = rng.uniform(0.0, 100.0, size=n)
 
-    # Plant synthetic discrete-time transition r_{k+1} = 0.95*r_k + 0.01*a_y_k - 0.008*a_y_{k-1} - 0.05*r_k*|r_k|
-    r_synth = r.copy()
-    for k in range(1, n - 1):
-        r_synth[k + 1] = 0.95 * r_synth[k] + 0.01 * ay[k] - 0.008 * ay[k - 1] - 0.05 * r_synth[k] * abs(r_synth[k])
+    # Plant synthetic 2-DOF bicycle model yaw rate r(t)
+    r_synth = 0.85 * (ay / v) + 0.40 * delta - 0.15 * delta * np.abs(delta) + 0.005 * (ax * delta)
 
     df = pd.DataFrame(
         {
             "ROTY": r_synth,
             "AX_SPEED": ax,
             "G_LAT": ay,
+            "AY_DOT": ay_dot,
             "SPEED": v,
-            "ETA_P": eta_p,
+            "STEERANGLE": delta,
+            "STEER_DOT": delta_dot,
+            "THROTTLE": thr,
+            "BRAKE": brk,
         }
     )
 
     lib = PlanarForceLibrary()
     feats = lib.build(df)
-    assert feats.theta.shape == (n - 2, 6)
+    assert feats.theta.shape == (n, 11)
 
     model = fit_yaw_sindy(feats, ModelingConfig(stlsq_threshold=0.002, stlsq_alpha=0.0, normalize_columns=True))
     res = evaluate_model(model, feats)
 
     assert res.r2 > 0.9999
-    assert np.isclose(model.coefficients[0], 0.95, atol=1e-3)
-    assert np.isclose(model.coefficients[1], 0.01, atol=1e-3)
-    assert np.isclose(model.coefficients[2], -0.008, atol=1e-3)
-    assert np.isclose(model.coefficients[5], -0.05, atol=1e-3)
+    assert np.isclose(model.coefficients[0], 0.85, atol=1e-3)
+    assert np.isclose(model.coefficients[2], 0.40, atol=1e-3)
+    assert np.isclose(model.coefficients[6], -0.15, atol=1e-3)
+    assert np.isclose(model.coefficients[8], 0.005, atol=1e-3)
 
 
 def test_modular_config_loading():

@@ -31,9 +31,9 @@ def plot_yaw_acceleration_fit(
 
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(13, 7), sharex=True)
 
-    ax1.plot(t_rel[mask], eval_res.y_true[mask], "k-", lw=1.4, label=r"Observed $r_{k+1,\mathrm{obs}}$")
-    ax1.plot(t_rel[mask], eval_res.y_pred[mask], "r--", lw=1.2, alpha=0.9, label=r"SINDy $r_{k+1,\mathrm{pred}}$")
-    ax1.set_ylabel(r"Next-Step Yaw Rate $r_{k+1}$ ($\mathrm{rad/s}$)")
+    ax1.plot(t_rel[mask], eval_res.y_true[mask], "k-", lw=1.4, label=r"Observed $r_{\mathrm{obs}}(t)$")
+    ax1.plot(t_rel[mask], eval_res.y_pred[mask], "r--", lw=1.2, alpha=0.9, label=r"SINDy $r_{\mathrm{pred}}(t)$")
+    ax1.set_ylabel(r"Yaw Rate $r(t)$ ($\mathrm{rad/s}$)")
     ax1.set_title(f"{title} | $R^2={eval_res.r2:.4f}$, RMSE={eval_res.rmse:.4f}")
     ax1.grid(True, ls=":", alpha=0.6)
     ax1.legend(loc="upper right")
@@ -172,19 +172,26 @@ def plot_finite_diff_yaw_accel(
     r_all = df["ROTY"].to_numpy(dtype=float)
 
     n_pred = len(eval_res.y_true)
-    if len(df) == n_pred + 2:
-        # Stage 2 discrete library: k = 1 .. N-2 -> r_k = ROTY[1:-1], t_{k+1} = Time[2:]
+    if len(df) == n_pred:
+        # Zero-autoregression 2-DOF model: both y_true and y_pred align with df[0..N-1]
+        t_rel = t[1:] - t[0]
+        rd_obs = np.diff(eval_res.y_true) / step_dt
+        rd_pred = np.diff(eval_res.y_pred) / step_dt
+    elif len(df) == n_pred + 2:
+        # Stage 2 legacy discrete library: k = 1 .. N-2 -> r_k = ROTY[1:-1], t_{k+1} = Time[2:]
         r_k = r_all[1:-1]
         t_rel = t[2:] - t[0]
+        rd_obs = (eval_res.y_true - r_k) / step_dt
+        rd_pred = (eval_res.y_pred - r_k) / step_dt
     elif len(df) == n_pred + 1:
         # Stage 3 Euler forward: k = 0 .. N-2 -> r_k = ROTY[:-1], t_{k+1} = Time[1:]
         r_k = r_all[:-1]
         t_rel = t[1:] - t[0]
+        rd_obs = (eval_res.y_true - r_k) / step_dt
+        rd_pred = (eval_res.y_pred - r_k) / step_dt
     else:
         raise ValueError(f"Length mismatch: len(df)={len(df)} vs len(y_true)={n_pred}")
 
-    rd_obs = (eval_res.y_true - r_k) / step_dt
-    rd_pred = (eval_res.y_pred - r_k) / step_dt
     res_rd = rd_obs - rd_pred
 
     ss_res = float(np.sum(res_rd**2))
@@ -200,8 +207,13 @@ def plot_finite_diff_yaw_accel(
     lag_ms = best_lag * step_dt * 1000.0
 
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(13, 7), sharex=True)
+    model_diff_lbl = (
+        r"Model Diff $(\hat{r}_{k+1}-\hat{r}_k)/\Delta t$"
+        if len(df) == n_pred
+        else r"Model Diff $(\hat{r}_{k+1}-r_k)/\Delta t$"
+    )
     ax1.plot(t_rel, rd_obs, "k-", lw=1.3, label=r"Raw $\mathrm{ROTY}$ Diff $(r_{k+1}-r_k)/\Delta t$")
-    ax1.plot(t_rel, rd_pred, "r--", lw=1.1, alpha=0.9, label=r"Model Diff $(\hat{r}_{k+1}-r_k)/\Delta t$")
+    ax1.plot(t_rel, rd_pred, "r--", lw=1.1, alpha=0.9, label=model_diff_lbl)
     ax1.set_ylabel(r"Finite-Diff $\dot{r}$ ($\mathrm{rad/s^2}$)")
     ax1.set_title(f"{title} | $\\dot{{r}}$ $R^2={r2_rd:.4f}$, RMSE={rmse_rd:.4f}, lag={best_lag:+d} frames ({lag_ms:+.0f} ms)")
     ax1.grid(True, ls=":", alpha=0.6)

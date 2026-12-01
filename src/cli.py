@@ -89,7 +89,7 @@ def run_pipeline(
     clean_eval = evaluate_model(model, clean_feats)
 
     logger.info("Identified ODE: %s", model.format_equation())
-    logger.info("Clean Practice R^2=%.4f | RMSE=%.4f rad/s^2", clean_eval.r2, clean_eval.rmse)
+    logger.info("Clean Practice R^2=%.4f | RMSE=%.4f rad/s", clean_eval.r2, clean_eval.rmse)
 
     model.save_json(Path("models") / f"{cfg.experiment_name}.json")
 

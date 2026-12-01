@@ -61,8 +61,11 @@ def block_bootstrap_sindy(
             alpha=modeling_cfg.stlsq_alpha,
             normalize_columns=modeling_cfg.normalize_columns,
         )
-        opt.fit(features.theta[idx], features.target[idx].reshape(-1, 1))
-        boot_coefs[b] = np.asarray(opt.coef_, dtype=float).ravel()
+        theta_b = features.theta[idx]
+        nonzero_mask = np.linalg.norm(theta_b, axis=0) > 1e-12
+        if np.any(nonzero_mask):
+            opt.fit(theta_b[:, nonzero_mask], features.target[idx].reshape(-1, 1))
+            boot_coefs[b, nonzero_mask] = np.asarray(opt.coef_, dtype=float).ravel()
 
     df_dof = max(1, n_resamples - 1)
     term_results: list[TermConfidence] = []

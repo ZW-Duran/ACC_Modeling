@@ -22,28 +22,27 @@ def test_residual_diagnostics_gaussian():
 def test_block_bootstrap_and_anomaly_mapping():
     rng = np.random.default_rng(7)
     n = 600
-    r = rng.normal(0.0, 0.3, size=n)
+    v = rng.uniform(20.0, 60.0, size=n)
     ax = rng.normal(0.0, 4.0, size=n)
     ay = rng.normal(0.0, 6.0, size=n)
-    eta_p = np.ones(n)
-    for k in range(1, n - 1):
-        r[k + 1] = 0.95 * r[k] + 0.01 * ay[k] + rng.normal(0.0, 0.005)
+    delta = rng.uniform(-0.3, 0.3, size=n)
+    r = 0.85 * (ay / v) + 0.40 * delta + rng.normal(0.0, 0.005, size=n)
 
     df = pd.DataFrame(
         {
             "Time": np.arange(n) * 0.05,
             "LAP_INDEX": np.ones(n, dtype=int),
             "LAP_DIST_M": np.linspace(400.0, 1200.0, n),
-            "SPEED": rng.uniform(20.0, 60.0, size=n),
+            "SPEED": v,
             "ROTY": r,
             "AX_SPEED": ax,
             "G_LAT": ay,
-            "ETA_P": eta_p,
+            "STEERANGLE": delta,
         }
     )
 
     feats = PlanarForceLibrary().build(df)
-    coef = np.array([0.95, 0.01, 0.0, 0.0, 0.0, 0.0])
+    coef = np.array([0.85, 0.0, 0.40, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
     boot = block_bootstrap_sindy(
         feats,
         coef,
@@ -52,10 +51,10 @@ def test_block_bootstrap_and_anomaly_mapping():
         n_resamples=30,
         seed=7,
     )
-    assert len(boot.terms) == 6
-    assert boot.terms[0].ci_95_low < 0.98 and boot.terms[0].ci_95_high > 0.92
+    assert len(boot.terms) == 11
+    assert boot.terms[0].ci_95_low < 0.90 and boot.terms[0].ci_95_high > 0.80
 
-    z = np.zeros(n - 2)
+    z = np.zeros(n)
     z[10] = 6.2
     z[500] = -5.5
     corners = [

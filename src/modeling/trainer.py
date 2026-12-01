@@ -75,8 +75,12 @@ def fit_yaw_sindy(features: FeatureMatrix, cfg: ModelingConfig) -> FittedYawMode
         alpha=cfg.stlsq_alpha,
         normalize_columns=cfg.normalize_columns,
     )
-    optimizer.fit(features.theta, features.target.reshape(-1, 1))
-    coef = np.asarray(optimizer.coef_, dtype=float).ravel()
+    col_norms = np.linalg.norm(features.theta, axis=0)
+    nonzero_mask = col_norms > 1e-12
+    coef = np.zeros(features.theta.shape[1], dtype=float)
+    if np.any(nonzero_mask):
+        optimizer.fit(features.theta[:, nonzero_mask], features.target.reshape(-1, 1))
+        coef[nonzero_mask] = np.asarray(optimizer.coef_, dtype=float).ravel()
 
     return FittedYawModel(
         coefficients=coef,
