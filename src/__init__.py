@@ -52,6 +52,7 @@ from src.features import (
     FullChassisLibrary,
     PlanarForceLibrary,
     WheelCornerLibrary,
+    YawAccelLibrary,
     estimate_corner_normal_load,
 )
 from src.modeling import (
@@ -116,6 +117,7 @@ __all__ = [
     "CandidateLibrary",
     "FeatureMatrix",
     "PlanarForceLibrary",
+    "YawAccelLibrary",
     "WheelCornerLibrary",
     "estimate_corner_normal_load",
     "ChassisSetupSpec",
